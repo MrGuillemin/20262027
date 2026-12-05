@@ -77,7 +77,7 @@ with sync_playwright() as p:
                 assert page.locator('.exercise-error').count()==0
                 assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth+1'),entry['path']+' overflows'
                 total+=count
-            assert total==70
+            assert total==74
             display('index.html')
             assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth+1')
             suffix='desktop' if width==1440 else 'mobile'
@@ -90,7 +90,7 @@ with sync_playwright() as p:
             assert page.locator('.fallback-exercise').count()==len(config(entry)['exercises'])
         assert not errors,errors
         browser.close()
-        print('PASS render-only: 70 exercises at desktop and mobile widths; 22 readable fallbacks. Navigation not tested in this mode.')
+        print('PASS render-only: 74 exercises at desktop and mobile widths; 23 readable fallbacks. Navigation not tested in this mode.')
         raise SystemExit(0)
     total=0
     for entry in manifest:
@@ -104,7 +104,7 @@ with sync_playwright() as p:
         assert page.locator('.question input, .question select, .question textarea').count()>0
         total+=expected
         print(entry['path']+': '+str(expected)+' exercises visible',flush=True)
-    assert total==70,total
+    assert total==74,total
 
     # Go through each class and unit instead of only opening deep links.
     for code in ['5E4','4E2','4E3','3E2','3E4']:
@@ -221,6 +221,59 @@ with sync_playwright() as p:
     page.set_viewport_size({'width':1440,'height':1000})
     print('5E4 Telling the time: PASS navigation, 10 retries per exercise, variants, corrections, scores, reload, desktop and mobile.',flush=True)
 
+    # 5E4 Lesson B: sibling navigation, immediate feedback and touch-friendly word ordering.
+    page.locator('.lesson-nav').get_by_role('link', name='Lesson B').click()
+    routines=next(entry for entry in manifest if entry.get('engine')=='RoutinesPractice')
+    for width in [1440,768,390,320]:
+        page.set_viewport_size({'width':width,'height':844})
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+    for exercise in config(routines)['exercises']:
+        section=page.locator('#'+exercise['id'])
+        rows=section.locator('.question')
+        assert rows.count()==10
+        bank={q['id']:q for q in exercise['items']}
+        sampled=set()
+        for row in rows.all():
+            if exercise['type']=='ordering':
+                prompt=row.locator('legend').inner_text()
+                item=next(q for q in bank.values() if q['prompt']==prompt)
+                groups=item['groups']
+                correct=[item[key] for key in ['subject','adverb','verb','time']]
+                available=row.locator('fieldset > .actions').first
+                assert sorted(available.get_by_role('button').all_text_contents())==sorted(groups)
+                available.get_by_role('button',name=correct[0],exact=True).click()
+                row.get_by_role('button',name='Retirer « '+correct[0]+' »',exact=True).click()
+                for part in [correct[0],correct[2],correct[1],correct[3]]:
+                    available.get_by_role('button',name=part,exact=True).click()
+                assert 'adverbe' in row.locator('.feedback').inner_text()
+                row.get_by_role('button',name='Déplacer « '+correct[1]+' » vers le début',exact=True).click()
+            else:
+                field=row.locator('select, input')
+                item=bank[field.get_attribute('id').split('-')[1]]
+                if exercise['type']=='choice':
+                    field.select_option(next(choice for choice in item['choices'] if choice!=item['answers'][0]))
+                    assert item['explanation'] in row.locator('.feedback').inner_text()
+                    field.select_option(item['answers'][0])
+                else:
+                    field.fill('unrecognized phrase')
+                    row.get_by_role('button',name='Check answer').click()
+                    assert 'Formulation non reconnue' in row.locator('.feedback').inner_text()
+                    field.fill(item['answers'][-1].upper().rstrip('.'))
+                    field.press('Enter')
+            sampled.add(item['id'])
+            assert row.locator('.feedback').inner_text().startswith('✓ Correct !')
+        assert len(sampled)==10
+        assert section.locator('.score').inner_text().startswith('10 / 10')
+    section=page.locator('#ex1')
+    section.get_by_role('button',name='Try again').click()
+    assert section.locator('.score').inner_text().startswith('0 / 10')
+    assert page.locator('#ex4-score').inner_text().startswith('10 / 10')
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+    page.locator('.lesson-nav').get_by_role('link', name='Lesson A').click()
+    assert page.locator('#ex1 input').count()==10
+    page.set_viewport_size({'width':1440,'height':1000})
+    print('5E4 Lesson B: PASS word controls, choice and text feedback, scores, scoped reset and mobile layout.',flush=True)
+
     # 3E2-specific banks and correction, independent of 3E4.
     money_entry=next(entry for entry in manifest if entry.get('engine')=='PocketMoney3E2')
     page.goto(ORIGIN,wait_until='networkidle')
@@ -297,4 +350,4 @@ with sync_playwright() as p:
     assert not errors,errors
     browser.close()
 server.shutdown()
-print('PASS: 22 lessons, 70 exercises, five navigation journeys, saved responses, scoped retries, mobile and script-free reading.',flush=True)
+print('PASS: 23 lessons, 74 exercises, five navigation journeys, saved responses, scoped retries, mobile and script-free reading.',flush=True)

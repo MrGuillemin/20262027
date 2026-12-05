@@ -172,6 +172,19 @@
     "notice": "En anglais : past = après l’heure, to = avant l’heure suivante. Chaque tentative propose 10 questions parmi 30. Try again recommence uniquement l’exercice concerné."
   },
   {
+    "className": "5E4",
+    "unit": "unit2",
+    "letter": "b",
+    "path": "5E4/unit2/lesson-b",
+    "title": "Lesson B",
+    "description": "Daily routines and frequency adverbs",
+    "script": "lesson.js",
+    "engine": "RoutinesPractice",
+    "engineScript": "practice.js",
+    "bank": "questions.json",
+    "notice": "Chaque exercice propose 10 questions parmi 30. Vérifie tes réponses au fur et à mesure. Utilise Try again pour obtenir une nouvelle série."
+  },
+  {
     "className": "3E2",
     "unit": "unit2",
     "letter": "a",
